@@ -18,7 +18,13 @@ function crewPicker(g, chosen, want, change) {
 }
 const money = n => `${n}万円`;
 
+// 決めた後の紙に出す、取り消しの欄
+const undoBox = (text, label, on) => h('div.paper', h('div', text), h('div.soft', '週を進めるまでは、何度でも変えられる。'), btn('', label, on));
+const namesOf = ids => ids.map(id => STAFF[id].name).join('・');
+
 export async function chooseJob(app) {
+  // もう決めてあれば、その内容を直す。取り消したら依頼帳へ
+  if (app.g.job) { const o = app.g.job; if (await (o.small ? smallJob : compose)(app, o) !== 'undo') return; }
   for (;;) {
     const id = await sheet(app, '依頼帳', (render, close) => ({ body: app.g.offers.map(o => o.small
       ? h('button.paper', { on: () => close(o.id) }, h('div.head', h('div', h('span.tag', '小さな仕事'), ` ${o.name}`, h('div.soft', `1週　${money(o.pay)}　1人でできる・材料費なし`))))
@@ -27,9 +33,10 @@ export async function chooseJob(app) {
     if (o.small ? await smallJob(app, o) : await compose(app, o)) return;
   }
 }
+const undoJob = (app, close) => undoBox(`担当 ${namesOf(app.g.job.staff)}`, '依頼を取り消す', () => { app.set(G.cancelJob(app.g)); close('undo'); });
 async function smallJob(app, o) {
-  let staff = []; return sheet(app, o.name, (render, close) => ({ body: [h('div.paper', `だれに頼む？　1週で${money(o.pay)}`), crewPicker(app.g, staff, ['speed', 'turn'], s => { staff = s.slice(-1); app.sfx('move'); render(); })],
-    foot: btn('main', 'はじめる', () => { app.set(G.startJob(app.g, { offer: o.id, staff })); close(true); }, !staff.length) }));
+  const on = !!app.g.job; let staff = on ? [...o.staff] : []; return sheet(app, o.name, (render, close) => ({ body: [on && undoJob(app, close), h('div.paper', `だれに頼む？　1週で${money(o.pay)}`), crewPicker(G.cancelJob(app.g), staff, ['speed', 'turn'], s => { staff = s.slice(-1); app.sfx('move'); render(); })],
+    foot: btn('main', on ? 'この内容に変える' : 'はじめる', () => { app.set(G.startJob(G.cancelJob(app.g), { offer: o.id, staff })); close(true); }, !staff.length) }));
 }
 // 見込み。知らない相性は「ふつう」で計算し、わからないことを隠さず伝える
 function outlook(g, o, staff, part, flavor) {
@@ -40,33 +47,34 @@ function outlook(g, o, staff, part, flavor) {
   const score = val[o.want] + SIDES.filter(s => s !== o.want).reduce((n, s) => n + val[s], 0) * .25; return { grade: gradeOf(score / o.need), sure, ratio: score / o.need };
 }
 async function compose(app, o) {
-  let staff = [], part = null, flavor = null;
+  const on = !!app.g.job; let staff = on ? [...o.staff] : [], part = on ? o.part : null, flavor = on ? o.flavor : null;
   return sheet(app, `${BODIES[o.body].name}の依頼`, (render, close) => {
-    const g = app.g, b = BODIES[o.body], see = outlook(g, o, staff, part, flavor), cost = part ? G.jobCost(g, part) : 0, poke = f => () => { f(); app.sfx('move'); render(); }, poor = part && g.money < cost;
-    return { body: [
+    const g = G.cancelJob(app.g), b = BODIES[o.body], see = outlook(g, o, staff, part, flavor), cost = part ? G.jobCost(g, part) : 0, poke = f => () => { f(); app.sfx('move'); render(); }, poor = part && g.money < cost;
+    return { body: [on && undoJob(app, close),
       h('div.paper', h('div.head', ride(o.body, clientPaint(o), 2), h('div', b.kind, h('div.soft', b.note))), h('div', h('span.tag', SIDE_NAME[o.want] + 'がほしい'), `　${o.weeks}週　${money(o.pay)}`), o.hint && h('div.hint', hintText(o))),
       h('h3', '1 部品'), h('div.grid2', Object.keys(g.partLv).map(p => h('button.pick' + (part === p ? '.on' : ''), { on: poke(() => { part = p; }) }, bodyMark(g, o.body, p), PARTS[p].name, h('small', PARTS[p].note)))),
       h('h3', '2 味付け'), h('div.grid2', Object.keys(FLAVORS).map(f => h('button.pick' + (flavor === f ? '.on' : ''), { on: poke(() => { flavor = f; }) }, part && flavorMark(g, part, f), FLAVORS[f].name, h('small', FLAVORS[f].note)))),
       h('h3', '3 担当（3人まで）'), crewPicker(g, staff, [o.want], s => { staff = s; app.sfx('move'); render(); }),
     ], foot: [h('div', { role: 'status' }, poor ? h('span.warn', `材料費${money(cost)}が足りない`) : see ? [`見込み `, h('b.g-' + see.grade.id, see.grade.name), see.sure ? '' : '（相性しだい）', `　材料費${money(cost)}`] : '部品・味付け・担当を選ぶ'),
-      btn('main', 'この内容ではじめる', () => { app.set(G.startJob(app.g, { offer: o.id, staff, part, flavor })); close(true); }, !see || poor)] };
+      btn('main', on ? 'この内容に変える' : 'この内容ではじめる', () => { app.set(G.startJob(G.cancelJob(app.g), { offer: o.id, staff, part, flavor })); close(true); }, !see || poor)] };
   });
 }
 
 export async function ownCar(app) {
-  let staff = [], part = null;
+  let staff = [...app.g.own?.staff ?? []], part = app.g.own?.part ?? null;
   return sheet(app, '自分のレース車', (render, close) => {
-    const g = app.g, s = G.ownStats(g), c = G.courseOf(G.nextCourse(g)), cost = part ? G.ownCost(g, part) : 0, poor = part && g.money < cost, main = part ? SIDES.slice(0, 3).sort((a, b) => PARTS[part].w[b] - PARTS[part].w[a]).slice(0, 1) : ['speed'], change = part && g.car.slots[PARTS[part].slot] && g.car.slots[PARTS[part].slot].part !== part;
+    const own = app.g.own, g = G.cancelOwn(app.g), s = G.ownStats(g), c = G.courseOf(G.nextCourse(g)), cost = part ? G.ownCost(g, part) : 0, poor = part && g.money < cost, main = part ? SIDES.slice(0, 3).sort((a, b) => PARTS[part].w[b] - PARTS[part].w[a]).slice(0, 1) : ['speed'], change = part && g.car.slots[PARTS[part].slot] && g.car.slots[PARTS[part].slot].part !== part;
     return { body: [
       h('div.paper', h('div.head', ride(g.car.body, g.car.paint, 2.67), h('div', h('b', BODIES[g.car.body].name), h('div.soft', `あと${G.weeksToRace(g)}週で${c.name}`), h('div.soft', c.note))), stats(s),
         h('div', '次のコースで効く割合'), weights(c)),
       h('h3', '味付け（いつでも変えられる）'), h('div.row', Object.keys(FLAVORS).map(f => h('button.pick' + (g.car.flavor === f ? '.on' : ''), { style: 'text-align:center;padding:5px 1px', on: () => { app.sfx('move'); app.set(G.setFlavor(app.g, f)); render(); } }, FLAVORS[f].name))),
-      h('h3', g.own ? '今週はもう作業を頼んだ' : 'どの部品に手をかける？'),
+      own && h('h3', '今週の作業'), own && undoBox(`${PARTS[own.part].name}　担当 ${namesOf(own.staff)}`, '作業を取り消す', () => { app.set(G.cancelOwn(app.g)); part = null; staff = []; app.sfx('move'); render(); }),
+      h('h3', 'どの部品に手をかける？'),
       SLOTS.map(slot => { const now = g.car.slots[slot]; return h('div.paper', h('div', h('span.tag', SLOT_NAME[slot]), ' ', now ? [PARTS[now.part].name, ' 仕上がり', Math.round(fullness(now, g.partLv[now.part]) * 100), '%'] : h('span.soft', 'まだ付いていない')), now && h('div.bar', h('u', { style: `width:${fullness(now, g.partLv[now.part]) * 100}%` })),
-        h('div.grid2', Object.keys(g.partLv).filter(p => PARTS[p].slot === slot).map(p => h('button.pick' + (part === p ? '.on' : ''), { disabled: !!g.own, on: () => { part = p; app.sfx('move'); render(); } }, PARTS[p].name, h('small.ink', '車体', bodyMark(g, g.car.body, p), '　味付け', flavorMark(g, p, g.car.flavor)))))); }),
-      !g.own && h('h3', '担当（3人まで）'), !g.own && crewPicker(g, staff, main, x => { staff = x; app.sfx('move'); render(); }),
+        h('div.grid2', Object.keys(g.partLv).filter(p => PARTS[p].slot === slot).map(p => h('button.pick' + (part === p ? '.on' : ''), { on: () => { part = p; app.sfx('move'); render(); } }, PARTS[p].name, h('small.ink', '車体', bodyMark(g, g.car.body, p), '　味付け', flavorMark(g, p, g.car.flavor)))))); }),
+      h('h3', '担当（3人まで）'), crewPicker(g, staff, main, x => { staff = x; app.sfx('move'); render(); }),
       h('h3', '車の色'), h('div.row', Object.entries(PAINTS).map(([id, [name, color]]) => h('button.pick' + (g.car.paint === id ? '.on' : ''), { 'aria-label': name, style: `background:${color};min-height:40px`, on: () => { app.set(G.setPaint(app.g, id)); app.sfx('move'); render(); } }))),
-    ], foot: g.own ? null : [h('div', { role: 'status' }, poor ? h('span.warn', `${money(cost)}が足りない`) : part ? change ? `付け替え ${money(cost)}（前の手間は6割のこる）` : `費用 ${money(cost)}` : '部品と担当を選ぶ'), btn('main', '今週はこの作業をする', () => { app.set(G.startOwn(app.g, { part, staff })); close(true); }, !part || !staff.length || poor)] };
+    ], foot: [h('div', { role: 'status' }, poor ? h('span.warn', `${money(cost)}が足りない`) : part ? change ? `付け替え ${money(cost)}（前の手間は6割のこる）` : `費用 ${money(cost)}` : '部品と担当を選ぶ'), btn('main', own ? 'この内容に変える' : '今週はこの作業をする', () => { app.set(G.startOwn(G.cancelOwn(app.g), { part, staff })); close(true); }, !part || !staff.length || poor)] };
   });
 }
 export const weights = c => h('div', ['speed', 'turn', 'tough'].map(k => h('div', { style: 'display:grid;grid-template-columns:4em 1fr;align-items:center;gap:6px' }, h('span.s-' + k, SIDE_NAME[k]), h('div.bar', h('u', { style: `width:${c.w[k] * 100}%;background:currentColor`, className: 's-' + k })))));
@@ -76,7 +84,7 @@ export async function people(app) {
     const g = app.g, free = new Set(G.idle(g).map(m => m.id)), come = G.visitors(g), full = G.crew(g).length >= G.MAX_STAFF;
     return { body: [come.length > 0 && !full && h('h3', '働きたい人が来ている'), !full && come.map(id => { const d = STAFF[id], fee = G.feeOf(g, id); return h('div.paper', h('div.head', face(id, 2.67), h('div', h('b', d.name), `　${d.job}`, h('div.soft', d.note))), stats(d.stats, ABILITY), btn('main', `むかえる 支度金${money(fee)}`, async () => { if (await card(app, [face(id, 4), h('h2', `${d.name}を むかえる？`), h('p', `支度金${money(fee)}　給料は月${money(d.pay)}から`)], { buttons: [[true, 'むかえる'], [false, 'やめておく']] })) { app.set(G.hire(app.g, id)); app.sfx('great'); } render(); }, g.money < fee)); }),
       h('h3', `仲間 ${G.crew(g).length}/${G.MAX_STAFF}人`), g.staff.map(m => { const d = STAFF[m.id], cost = G.trainCost(m); return h('div.paper', h('div.head', face(m.id, 2.67), h('div', h('b', d.name), `　${d.legend ? '' : `レベル${m.lv}`}`, h('div.soft', d.legend ? d.note : `${d.job}　月${money(G.payOf(m))}`))), stats(m.stats, ABILITY),
-        !d.legend && (free.has(m.id) ? btn('', `研修に出す ${money(cost)}・1週`, async () => { const side = await card(app, [h('h2', `${d.name}の研修`), h('p', '何を習う？　この週は作業に出られない。')], { buttons: [...SIDES.map(s => [s, `${ABILITY[s]} ${m.stats[s]}`]), [null, 'やめておく']] }); if (side) { app.set(G.train(app.g, m.id, side)); } render(); }, g.money < cost) : h('div.soft', g.train.some(t => t.id === m.id) ? '今週は研修' : '今週は作業中'))); }),
+        !d.legend && (free.has(m.id) ? btn('', `研修に出す ${money(cost)}・1週`, async () => { const side = await card(app, [h('h2', `${d.name}の研修`), h('p', '何を習う？　この週は作業に出られない。')], { buttons: [...SIDES.map(s => [s, `${ABILITY[s]} ${m.stats[s]}`]), [null, 'やめておく']] }); if (side) { app.set(G.train(app.g, m.id, side)); } render(); }, g.money < cost) : g.train.some(t => t.id === m.id) ? [h('div.soft', '今週は研修'), btn('', '研修を取り消す', () => { app.set(G.cancelTrain(app.g, m.id)); app.sfx('move'); render(); })] : h('div.soft', '今週は作業中'))); }),
       h('h3', 'ドライバー'), h('div.paper', h('div.head', face('sora', 2.67), h('div', h('b', g.driver.name), `　レベル${g.driver.lv}`, h('div.soft', 'レースに出るたびに育つ'))), h('div', `度胸${g.driver.guts}　腕${g.driver.skill}　いたわり${g.driver.care}`), h('div.soft', '度胸は「攻める」、腕は「守る」、いたわりは「いたわる」に効く。'))] };
   });
 }

@@ -50,7 +50,7 @@ async function weekPhase() {
     h('button.btn.main', { on: () => done('go') }, '1週すすめる', idle.length ? h('small', `${names(idle.map(m => m.id))}が手待ち`) : '')); });
   app.sfx('ok');
   if (act === 'go') { app.set(G.endWeek(app.g)); return; }
-  if (act === 'job' && g.job) return card(app, [h('h2', g.job.small ? g.job.name : `${BODIES[g.job.body].name}の作業中`), h('p', g.job.small ? names(g.job.staff) : `${PARTS[g.job.part].name}・${FLAVORS[g.job.flavor].name}\n担当 ${names(g.job.staff)}\nあと${g.job.left}週`)], { ok: 'とじる' });
+  if (act === 'job' && g.job && !G.jobFresh(g)) return card(app, [h('h2', g.job.small ? g.job.name : `${BODIES[g.job.body].name}の作業中`), h('p', g.job.small ? names(g.job.staff) : `${PARTS[g.job.part].name}・${FLAVORS[g.job.flavor].name}\n担当 ${names(g.job.staff)}\nあと${g.job.left}週`)], { ok: 'とじる' });
   await { own: ownCar, job: chooseJob, people, lab, zukan, cup, settings }[act](app);
 }
 async function endPhase() {

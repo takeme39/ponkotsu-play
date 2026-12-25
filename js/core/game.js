@@ -71,6 +71,11 @@ export function train(g, id, side) {
   if (g.phase !== 'week' || !m || STAFF[id].legend || !free(g, [id]) || g.money < trainCost(m)) return g;
   return edit(g, n => { n.money -= trainCost(m); n.train.push({ id, side }); });
 }
+// 取り消し（研修・依頼・自分の車）は、週を進める前だけ。費用もそのまま返す
+export function cancelTrain(g, id) {
+  if (g.phase !== 'week' || !g.train.some(t => t.id === id)) return g;
+  return edit(g, n => { n.money += trainCost(g.staff.find(m => m.id === id)); n.train = n.train.filter(t => t.id !== id); });
+}
 const need = lv => 16 + 8 * lv;
 function learn(n, m, exp, rng) {
   const d = STAFF[m.id]; if (d.legend) return;
@@ -91,7 +96,16 @@ export function startJob(g, { offer, staff, part, flavor }) {
   return edit(g, n => {
     if (!o.small) n.money -= jobCost(g, part);
     n.offers = n.offers.filter(x => x.id !== offer);
-    n.job = { ...o, staff: [...staff], part: o.small ? null : part, flavor: o.small ? null : flavor, left: o.weeks, val: zero() };
+    n.job = { ...o, at: g.offers.indexOf(o), staff: [...staff], part: o.small ? null : part, flavor: o.small ? null : flavor, left: o.weeks, val: zero() };
+  });
+}
+export const jobFresh = g => g.phase === 'week' && !!g.job && g.job.left === g.job.weeks;
+export function cancelJob(g) {
+  if (!jobFresh(g)) return g;
+  return edit(g, n => {
+    const { staff, part, flavor, left, val, at = n.job.small ? n.offers.length : 0, ...o } = n.job;
+    if (!o.small) n.money += jobCost(g, part);
+    n.offers.splice(at, 0, o); n.job = null;
   });
 }
 function settleJob(n) {
@@ -119,6 +133,7 @@ export function startOwn(g, { part, staff }) {
   if (g.phase !== 'week' || g.own || !g.partLv[part] || !free(g, staff) || g.money < ownCost(g, part)) return g;
   return edit(g, n => { n.money -= ownCost(g, part); n.own = { part, staff: [...staff] }; });
 }
+export function cancelOwn(g) { return g.phase === 'week' && g.own ? edit(g, n => { n.money += ownCost(g, g.own.part); n.own = null; }) : g; }
 export function setFlavor(g, flavor) { return g.phase === 'week' && FLAVORS[flavor] && g.car.flavor !== flavor ? edit(g, n => { n.car.flavor = flavor; }) : g; }
 export function setPaint(g, paint) { return edit(g, n => { n.car.paint = paint; }); }
 function settleOwn(n, pops) {
