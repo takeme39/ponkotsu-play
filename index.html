@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ポンコツ工房</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ポンコツ工房">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="offline.css">
+</head>
+<body>
+<main id="game">
+  <header id="hud"></header>
+  <div id="screen"><canvas id="view" aria-label="工房のようす"></canvas><div id="gauge" hidden></div><div id="shout" hidden></div></div>
+  <div id="deck"></div>
+  <section id="sheet" hidden></section>
+  <section id="card" hidden></section>
+  <section id="cover"><h1>ポンコツ工房</h1><p id="coverText">読みこみ中…</p><div id="coverBody"></div></section>
+</main>
+<script type="module" src="js/main.js"></script>
+<script type="module" src="offline.js"></script>
+</body>
+</html>
