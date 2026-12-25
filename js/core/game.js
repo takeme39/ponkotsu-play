@@ -165,6 +165,8 @@ function discover(n, body, part, flavor) {
 
 // ---- 自分の車 ----
 export const ownStats = g => carStats(g.car, g.partLv);
+// 味付けを替えたとき、次のコースでどれだけ強いか。力に、コースで効く割合を掛けて足す
+export function courseScore(g, flavor = g.car.flavor) { const w = courseOf(nextCourse(g)).w, s = ownStats({ ...g, car: { ...g.car, flavor } }); return Math.round(s.speed * w.speed + s.turn * w.turn + s.tough * w.tough); }
 export const ownCost = (g, part) => g.car.slots[PARTS[part].slot]?.part === part ? 10 : PARTS[part].cost;
 export function startOwn(g, { part, staff }) {
   if (g.phase !== 'week' || g.own || !g.partLv[part] || !free(g, staff) || g.money < ownCost(g, part)) return g;

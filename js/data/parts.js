@@ -32,7 +32,7 @@ export const FLAVORS = {
   city: { name: '街乗り', note: '毎日楽しい', w: { speed: .8, turn: .9, tough: 1.1, taste: 1.5 } },
   hill: { name: '山道', note: 'よく曲がる', w: { speed: 1, turn: 1.5, tough: 1, taste: 1 } },
   endure: { name: '耐久', note: '長く走れる', w: { speed: .9, turn: 1, tough: 1.6, taste: .9 } },
-  sprint: { name: '短距離', note: '一気に速い', w: { speed: 1.6, turn: 1, tough: .7, taste: .9 } },
+  sprint: { name: '短距離', note: '一気に速い', w: { speed: 1.7, turn: .7, tough: .5, taste: .9 } },
   cool: { name: '渋め', cup: 1, note: '静かに目を引く', w: { speed: .9, turn: 1, tough: .9, taste: 1.8 } },
 };
 

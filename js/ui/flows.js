@@ -68,17 +68,19 @@ async function garage(app) {
     return h('div.paper' + (d.rare ? '.big' : ''), h('div.head', ride(b, g.car.paint, 2.33), h('div', h('b', d.name), h('div.soft', d.note))), h('div.soft', '今の部品を付けたときの力'), stats(s, SIDE_NAME, on ? undefined : now), h('div', Object.values(g.car.slots).filter(Boolean).map(x => h('span', { style: 'display:inline-block;white-space:nowrap;margin-right:.8em' }, `${PARTS[x.part].name} `, bodyMark(g, b, x.part)))),
       on ? h('div.hint', 'いま乗っている車') : own ? btn('main', 'この車に乗る', () => { app.set(G.swapCar(app.g, b)); app.sfx('good'); render(); }) : btn('', `買って乗り換える ${money(G.CAR_COST)}`, () => { app.set(G.buyCar(app.g, b)); app.sfx('great'); render(); }, g.money < G.CAR_COST)); })] }; });
 }
+const SLOW = .8; // 仕上がりがここを超えたら「伸びにくい」と知らせる
 async function ownSheet(app) {
   let staff = [...app.g.own?.staff ?? []], part = app.g.own?.part ?? null;
   return sheet(app, '自分のレース車', (render, close) => {
-    const own = app.g.own, g = G.cancelOwn(app.g), s = G.ownStats(g), c = G.courseOf(G.nextCourse(g)), cost = part ? G.ownCost(g, part) : 0, poor = part && g.money < cost, main = part ? SIDES.slice(0, 3).sort((a, b) => PARTS[part].w[b] - PARTS[part].w[a]).slice(0, 1) : ['speed'], change = part && g.car.slots[PARTS[part].slot] && g.car.slots[PARTS[part].slot].part !== part;
+    const own = app.g.own, g = G.cancelOwn(app.g), s = G.ownStats(g), c = G.courseOf(G.nextCourse(g)), cost = part ? G.ownCost(g, part) : 0, poor = part && g.money < cost, score = Object.fromEntries(G.flavorsOf(g).map(f => [f, G.courseScore(g, f)])), top = Math.max(...Object.values(score)), bare = SLOTS.every(x => !g.car.slots[x]), main = part ? SIDES.slice(0, 3).sort((a, b) => PARTS[part].w[b] - PARTS[part].w[a]).slice(0, 1) : ['speed'], change = part && g.car.slots[PARTS[part].slot] && g.car.slots[PARTS[part].slot].part !== part;
     return { body: [
       h('div.paper', h('div.head', ride(g.car.body, g.car.paint, 2.67), h('div', h('b', BODIES[g.car.body].name), h('div.soft', `あと${G.weeksToRace(g)}週で${c.name}`), h('div.soft', c.note))), stats(s),
         h('div', '次のコースで効く割合'), weights(c), g.cup > 0 && btn('', '車を乗り換える', () => close('garage'))),
-      h('h3', '味付け（いつでも変えられる）'), h('div.row', { style: 'gap:4px' }, G.flavorsOf(g).map(f => h('button.pick' + (g.car.flavor === f ? '.on' : ''), { style: 'text-align:center;padding:5px 1px', on: () => { app.sfx('move'); app.set(G.setFlavor(app.g, f)); render(); } }, FLAVORS[f].name))),
+      h('h3', '味付け（いつでも変えられる）'), h('div.row', { style: 'gap:4px' }, G.flavorsOf(g).map(f => h('button.pick' + (g.car.flavor === f ? '.on' : ''), { style: 'text-align:center;padding:5px 0', on: () => { app.sfx('move'); app.set(G.setFlavor(app.g, f)); render(); } }, FLAVORS[f].name, h('small' + (!bare && score[f] === top ? '.warn' : ''), String(score[f]))))),
+      h('div.soft', bare ? '部品を付けると、味付けで強さに差が出る。' : [`数字は、次の${c.name}での強さ。`, h('span.warn', '赤'), 'がいちばん強い。']),
       own && h('h3', '今週の作業'), own && undoBox(`${PARTS[own.part].name}　担当 ${namesOf(own.staff)}`, '作業を取り消す', () => { app.set(G.cancelOwn(app.g)); part = null; staff = []; app.sfx('move'); render(); }),
-      h('h3', 'どの部品に手をかける？'),
-      SLOTS.map(slot => { const now = g.car.slots[slot]; return h('div.paper', h('div', h('span.tag', SLOT_NAME[slot]), ' ', now ? [PARTS[now.part].name, ' 仕上がり', Math.round(fullness(now, g.partLv[now.part]) * 100), '%'] : h('span.soft', 'まだ付いていない')), now && h('div.bar', h('u', { style: `width:${fullness(now, g.partLv[now.part]) * 100}%` })),
+      h('h3', 'どの部品に手をかける？'), h('div.soft', '仕上がりが高いほど、よく効く。'),
+      SLOTS.map(slot => { const now = g.car.slots[slot], full = now ? fullness(now, g.partLv[now.part]) : 0; return h('div.paper', h('div', h('span.tag', SLOT_NAME[slot]), ' ', now ? [PARTS[now.part].name, ' 仕上がり', Math.round(full * 100), '%', full >= SLOW && h('span.warn', '　伸びにくい')] : h('span.soft', 'まだ付いていない')), now && h('div.bar', h('u', { style: `width:${full * 100}%` })), full >= SLOW && h('div.hint', g.partLv[now.part] < G.MAX_LV ? '「部品」で段階を上げると、また伸びる。' : '段階も最高。ほかの場所に手をかけよう。'),
         h('div.grid2', Object.keys(g.partLv).filter(p => PARTS[p].slot === slot).map(p => h('button.pick' + (part === p ? '.on' : ''), { on: () => { part = p; app.sfx('move'); render(); } }, PARTS[p].name, h('small.ink', '車体', bodyMark(g, g.car.body, p), '　味付け', flavorMark(g, p, g.car.flavor)))))); }),
       h('h3', '担当（3人まで）'), crewPicker(g, staff, main, x => { staff = x; app.sfx('move'); render(); }),
       h('h3', '車の色'), h('div.row', Object.entries(PAINTS).map(([id, [name, color]]) => h('button.pick' + (g.car.paint === id ? '.on' : ''), { 'aria-label': name, style: `background:${color};min-height:40px`, on: () => { app.set(G.setPaint(app.g, id)); app.sfx('move'); render(); } }))),

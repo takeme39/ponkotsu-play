@@ -87,7 +87,7 @@ export function createView(canvas, frame) {
   function tick(t) { raf = requestAnimationFrame(tick); if (!scene || document.hidden) return; const dt = Math.min(50, t - last); last = t; if (scene.kind === 'race') { if (scene.moving) scene.run += dt * .16; scene.step?.(t); drawRace(scene, t); } else { scene.step?.(t); if (scene.jolt) for (const k in scene.jolt) scene.jolt[k] -= dt; drawShop(scene, t); } shown++; }
   raf = requestAnimationFrame(tick);
   return {
-    resize, set(s) { scene = s; }, get: () => scene, frames: () => shown,
+    resize, set(s) { scene = s; frame.dataset.kind = s.kind; }, get: () => scene, frames: () => shown,
     // 働く場面。点を順に飛ばす。hit(pop) は車に届いたとき。skip() で最後まで飛ばす
     toil(s, news, hit, ms = 5200) {
       return new Promise(done => {
