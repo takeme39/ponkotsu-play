@@ -12,7 +12,7 @@ export function toil(rng, people, w = {}) {
   for (const m of people) {
     const d = STAFF[m.id];
     for (const side of SIDES) {
-      const crit = rng.chance(d.legend ? .5 : side === d.good ? .18 : .07);
+      const crit = rng.chance(d.legend ? .5 : (side === d.good ? .18 : .07) + (m.spec === side ? .15 : 0));
       const n = Math.max(1, Math.round(m.stats[side] * (.8 + rng.next() * .4) * (w[side] ?? 1) * (crit ? d.legend ? 3 : 2.2 : 1)));
       pops.push({ id: m.id, side, n, crit });
     }
@@ -39,16 +39,17 @@ export const gradeOf = ratio => GRADES.find(g => ratio >= g.at);
 
 // 自分の車: 部品ごとにためた点に、車体との相性と味付けとの相性を掛けて足す。
 // 1つの部品に点を注ぎ続けても頭打ちになる。限界は部品の段階で上がる
-export const slotCap = lv => 30 + 22 * lv;
-export const effect = (pts, lv) => { const cap = slotCap(lv); return cap * (1 - Math.exp(-pts / cap)); };
+// over は、伝説の人が手を入れた部品だけに付く上乗せ
+export const slotCap = (lv, over = 0) => 30 + 22 * lv + over;
+export const effect = (pts, lv, over) => { const cap = slotCap(lv, over); return cap * (1 - Math.exp(-pts / cap)); };
 // 部品の仕上がり具合（0〜1）。画面の目盛りに使う
-export const fullness = (slot, lv) => 1 - Math.exp(-Math.max(...Object.values(slot.pts)) / slotCap(lv));
+export const fullness = (slot, lv) => 1 - Math.exp(-Math.max(...Object.values(slot.pts)) / slotCap(lv, slot.over));
 export function carStats(car, partLv) {
   const out = { ...car.base };
   for (const s of Object.values(car.slots)) {
     if (!s) continue;
     const lv = partLv[s.part] ?? 1, rate = compat(car.body, s.part).rate * fit(s.part, car.flavor).rate * (workOf(car.body, s.part, car.flavor) ? 1.25 : 1);
-    for (const k of SIDES) out[k] += effect(s.pts[k], lv) * FLAVORS[car.flavor].w[k] * rate;
+    for (const k of SIDES) out[k] += effect(s.pts[k], lv, s.over) * FLAVORS[car.flavor].w[k] * rate;
   }
   return Object.fromEntries(SIDES.map(k => [k, Math.round(out[k])]));
 }

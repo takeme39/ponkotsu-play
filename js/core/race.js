@@ -1,5 +1,5 @@
 // レース。スタート → 指示3回 → ゴール。1区間ずつ計算し、途中でもセーブできる。
-import { COURSES, RIVALS, DRIVER } from '../data/people.js';
+import { COURSES, CUPS } from '../data/people.js';
 import { SIDE_NAME } from '../data/parts.js';
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export const LEGS = 4; // スタートの1区間と、指示つきの3区間
@@ -8,7 +8,7 @@ const bell = rng => rng.next() + rng.next() + rng.next() - 1.5; // 標準偏差 
 
 export function startRace(rng, index, stats, driver) {
   const c = COURSES[index];
-  const cars = RIVALS.map(r => ({ id: r.id, stats: Object.fromEntries(Object.entries(r.stats).map(([k, v]) => [k, Math.round(v * r.power * c.bar * (r.ace ? c.ace : 1) * (.94 + rng.next() * .12))])), at: 0, cond: 100 }));
+  const cars = CUPS[Math.floor(index / 3)].rivals.map(r => ({ id: r.id, ace: !!r.ace, stats: Object.fromEntries(Object.entries(r.stats).map(([k, v]) => [k, Math.round(v * r.power * c.bar * (r.ace ? c.ace : 1) * (.94 + rng.next() * .12))])), at: 0, cond: 100 }));
   cars.push({ id: 'me', stats, at: 0, cond: 100 });
   const race = { index, leg: 0, cars, driver, log: [], done: false };
   return advance(rng, race, null);

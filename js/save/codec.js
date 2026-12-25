@@ -1,7 +1,8 @@
 // セーブの文字列化。版番号と検査値を付け、壊れた物・新しすぎる物を見分ける。
-export const VERSION = 1;
+import { toV2 } from './migrate.js';
+export const VERSION = 2;
 // { 古い版: data => 次の版のdata } を足していく。過去の項目は消さない
-export const MIGRATIONS = {};
+export const MIGRATIONS = { 1: toV2 };
 
 const PREFIX = 'PK.';
 

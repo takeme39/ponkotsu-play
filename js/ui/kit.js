@@ -3,8 +3,10 @@ import { picture, personImage, carImage } from '../render/pixels.js';
 import { SIDES, SIDE_NAME, MARK } from '../data/parts.js';
 import { score } from './wrap.js';
 export const $ = id => document.getElementById(id);
+// かっこで始まる短い語は、Safari がかっこの直後で切るので、切れないひとまとまりにする
+const whole = t => { if (!/^[「『（]/.test(t) || t.length > 14 || t.length < 2) return t; const s = document.createElement('span'); s.style.whiteSpace = 'nowrap'; s.textContent = t; return s; };
 // 文を、言葉の切れ目でだけ折り返せるようにする（CSS の keep-all と組で使う）
-function phrase(text) { const out = [], c = [...text]; let now = c[0] ?? ''; for (let i = 1; i < c.length; i++) { if (score(c[i - 1], c[i])) { out.push(now, document.createElement('wbr')); now = ''; } now += c[i]; } return [...out, now]; }
+function phrase(text) { const out = [], c = [...text]; let now = c[0] ?? ''; for (let i = 1; i < c.length; i++) { if (score(c[i - 1], c[i])) { out.push(whole(now), document.createElement('wbr')); now = ''; } now += c[i]; } return [...out, out.length ? whole(now) : now]; }
 export function h(tag, props, ...kids) {
   const [t, ...cls] = tag.split('.'), e = document.createElement(t || 'div'); if (cls.length) e.className = cls.join(' ');
   if (props && (props.nodeType || typeof props !== 'object' || Array.isArray(props))) { kids.unshift(props); props = null; }
