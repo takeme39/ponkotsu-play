@@ -1,4 +1,5 @@
 import * as G from './core/game.js';
+import { VERSION } from './data/version.js';
 import { STAFF, ABILITY } from './data/people.js';
 import { BODIES, PARTS, FLAVORS } from './data/parts.js';
 import { createStore, localPlace } from './save/store.js';
@@ -80,6 +81,7 @@ async function run() {
 }
 
 // ---- 起動 ----
+$('ver').textContent = VERSION;
 for (const ev of ['pointerdown', 'pointerup', 'click', 'keydown']) window.addEventListener(ev, () => audio.unlock(), { capture: true });
 $('screen').addEventListener('click', () => view.skip());
 document.addEventListener('touchmove', e => { if (!e.target.closest?.('.body, #card > div, textarea')) e.preventDefault(); }, { passive: false });

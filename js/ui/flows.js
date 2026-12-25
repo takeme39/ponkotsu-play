@@ -3,6 +3,7 @@ import * as G from '../core/game.js';
 import { BODIES, PARTS, FLAVORS, SLOTS, SLOT_NAME, SIDES, SIDE_NAME, PAINTS, compat, fit, workOf, upTo, worksUpTo } from '../data/parts.js';
 import { STAFF, ABILITY, ALL_RIVALS, DRIVERS } from '../data/people.js';
 import { jobWeights, gradeOf, partRate, fullness } from '../core/work.js';
+import { VERSION } from '../data/version.js';
 import { h, btn, face, ride, mark, stats, sheet, card } from './kit.js';
 
 export const known = (g, key, real) => mark(g.zukan[key] ? real.level : null, g.hints[key]);
@@ -130,5 +131,6 @@ export async function settings(app) {
     h('h3', 'セーブの控え'), h('div.soft', '続きはこの端末に自動で残る。念のためなら、控えの文字をメモに貼っておく。'),
     btn('', '控えの文字を出す', async () => { text = app.store.exportText() ?? ''; try { await navigator.clipboard.writeText(text); msg = 'コピーした。メモなどに貼って残せる。'; } catch { msg = '文字を長押しして、全部コピーする。'; } render(); }), msg && h('div', { role: 'status' }, msg), text && h('textarea', { readOnly: true, value: text }),
     h('h3', 'やり直す'), btn('', '最初から遊ぶ', async () => { if (await card(app, [h('h2', '最初からにする？'), h('p', '見つけた相性と名作だけ引き継ぐ。\nお金と仲間は最初に戻る。')], { buttons: [[false, 'やめておく'], [true, '最初から']] })) { app.set(G.again(app.g, app.seed())); close('again'); } }),
+    h('div.soft', { style: 'text-align:right' }, VERSION),
   ] }));
 }
